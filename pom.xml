@@ -81,6 +81,23 @@
 	<build>
 		<plugins>
 
+    <!-- JDK 23+ no longer enables annotation processing by default; Lombok must be
+         declared explicitly as an annotation processor. -->
+    <plugin>
+      <groupId>org.apache.maven.plugins</groupId>
+      <artifactId>maven-compiler-plugin</artifactId>
+      <version>3.14.0</version>
+      <configuration>
+        <annotationProcessorPaths>
+          <path>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <version>1.18.38</version>
+          </path>
+        </annotationProcessorPaths>
+      </configuration>
+    </plugin>
+
     <!-- Code coverage -->
     <plugin>
       <groupId>org.jacoco</groupId>
