@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GNSS live dashboard</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body class="viz-root">
+
+  <header class="toolbar">
+    <h1>GNSS live dashboard</h1>
+
+    <label>Source
+      <select id="source">
+        <option value="file">NMEA file replay</option>
+        <option value="caster">NTRIP caster status</option>
+        <option value="serial">Serial receiver</option>
+        <option value="stream">WebSocket / SSE</option>
+      </select>
+    </label>
+
+    <span class="source-fields" data-source="file">
+      <input type="file" id="file" aria-label="NMEA log file" accept=".nmea,.txt,.log,.ubx,text/plain">
+      <label>Speed
+        <select id="speed">
+          <option value="1">1×</option>
+          <option value="4">4×</option>
+          <option value="16">16×</option>
+          <option value="64">64×</option>
+        </select>
+      </label>
+      <button type="button" id="sample">Play sample log</button>
+    </span>
+
+    <span class="source-fields" data-source="caster" hidden>
+      <label>Stations URL <input type="url" id="casterUrl" placeholder="http://localhost:5005/stations"></label>
+      <label>Mountpoint <input type="text" class="short" id="mountpoint" list="mountpoints" placeholder="first station"></label>
+      <datalist id="mountpoints"></datalist>
+    </span>
+
+    <span class="source-fields" data-source="serial" hidden>
+      <label>Baud rate
+        <select id="baud">
+          <option>4800</option><option>9600</option><option>38400</option><option>57600</option>
+          <option selected>115200</option><option>230400</option><option>460800</option><option>921600</option>
+        </select>
+      </label>
+    </span>
+
+    <span class="source-fields" data-source="stream" hidden>
+      <label>URL <input type="url" id="streamUrl" placeholder="ws://host:port/path or http://host/events"></label>
+    </span>
+
+    <button type="button" id="connect" class="primary">Start</button>
+
+    <span class="spacer"></span>
+
+    <label>Window
+      <select id="window">
+        <option value="60000">1 min</option>
+        <option value="300000" selected>5 min</option>
+        <option value="900000">15 min</option>
+        <option value="3600000">1 hour</option>
+      </select>
+    </label>
+    <button type="button" id="theme" aria-label="Switch between light and dark theme">Dark</button>
+  </header>
+
+  <div class="status" aria-live="polite">
+    <span class="status-pill" id="state" data-state="idle"><i></i><span>Idle</span></span>
+    <span id="message">Choose a source and press Start.</span>
+    <progress id="progress" max="1" value="0" hidden></progress>
+    <span class="spacer" style="flex:1"></span>
+    <span id="rate"></span>
+  </div>
+
+  <section class="tiles" id="tiles" aria-label="Current status"></section>
+
+  <main class="grid">
+    <section class="panel">
+      <h2>Sky plot</h2>
+      <p class="subtitle">Satellites in view by azimuth and elevation, with recent tracks</p>
+      <div id="sky" class="chart square"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Position scatter</h2>
+      <p class="subtitle">East and north offset from the mean position of the window</p>
+      <div id="scatter" class="chart square"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Fix quality</h2>
+      <p class="subtitle">GGA fix quality over the window</p>
+      <div id="fix" class="chart band"></div>
+      <h3>Correction age, seconds</h3>
+      <div id="diffAge" class="chart half"></div>
+    </section>
+
+    <section class="panel wide">
+      <h2>Signal strength by satellite</h2>
+      <p class="subtitle">C/N0 in dB-Hz</p>
+      <div id="bars" class="chart"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Signal strength over time</h2>
+      <p class="subtitle">Mean C/N0 of tracked satellites per constellation, dB-Hz</p>
+      <div id="cn0History" class="chart"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Signal strength against elevation</h2>
+      <p class="subtitle">C/N0 in dB-Hz, one dot per satellite and signal</p>
+      <div id="cn0Elevation" class="chart"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Satellites</h2>
+      <p class="subtitle">In view per constellation, and the number used in the fix</p>
+      <div id="satCount" class="chart"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Dilution of precision</h2>
+      <p class="subtitle">Lower is better; below 2 is good geometry</p>
+      <div id="dop" class="chart"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Position deviation</h2>
+      <p class="subtitle">East, north and up offset from the window mean, metres</p>
+      <div id="enu" class="chart"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Estimated error</h2>
+      <p class="subtitle">Receiver-reported 1σ position error (GST), metres</p>
+      <div id="gst" class="chart"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Speed and course</h2>
+      <p class="subtitle">Speed over ground, m/s</p>
+      <div id="speedChart" class="chart half"></div>
+      <h3>Course over ground, degrees</h3>
+      <div id="courseChart" class="chart half"></div>
+    </section>
+
+    <section class="panel wide">
+      <h2>Satellite table</h2>
+      <p class="subtitle">Every satellite in view, as numbers</p>
+      <div class="table-wrap" id="satTable"></div>
+    </section>
+  </main>
+
+  <script type="module" src="dashboard.js"></script>
+</body>
+</html>

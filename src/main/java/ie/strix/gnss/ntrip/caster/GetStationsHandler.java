@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 
@@ -57,6 +58,12 @@ class GetStationsHandler implements HttpHandler {
 
 	private String buildStationsJson() {
 		Gson gson = new Gson();
-		return gson.toJson(this.ntripCaster.listStations());
+		// Serialize under each station's lock so a concurrent status POST
+		// cannot modify the list while Gson is walking it.
+		JsonArray stations = new JsonArray();
+		for (BaseStation station : this.ntripCaster.listStations()) {
+			stations.add(station.toJson(gson));
+		}
+		return gson.toJson(stations);
 	}
 }

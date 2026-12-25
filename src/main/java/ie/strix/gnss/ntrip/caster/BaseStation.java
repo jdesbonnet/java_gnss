@@ -11,6 +11,9 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 
+import com.google.gson.Gson;
+import com.google.gson.JsonElement;
+
 import ie.strix.gnss.ECEF;
 
 import lombok.extern.slf4j.Slf4j;
@@ -37,6 +40,10 @@ public class BaseStation {
 	private transient final InputStream in;
 	private transient final OutputStream logOut;
 	private transient final List<RoverConnection> rovers = new CopyOnWriteArrayList<>();
+	/** Number of status updates retained per station. */
+	static final int MAX_STATUS_UPDATES = 600;
+
+	/** Guarded by itself: written by the API thread, read when serializing to JSON. */
 	private final List<BaseStationStatusDTO> statusUpdates = new ArrayList<>();
 	
 	//private volatile boolean running = false;
@@ -141,10 +148,21 @@ public class BaseStation {
 	}
 
 	public BaseStationStatusDTO getStatus() {
-		if (statusUpdates.size() == 0) {
-			return null;
+		synchronized (statusUpdates) {
+			if (statusUpdates.isEmpty()) {
+				return null;
+			}
+			return statusUpdates.get(statusUpdates.size() - 1);
 		}
-		return statusUpdates.get(statusUpdates.size());
+	}
+
+	/**
+	 * @return a copy of the retained status updates, oldest first.
+	 */
+	public List<BaseStationStatusDTO> getStatusUpdates() {
+		synchronized (statusUpdates) {
+			return new ArrayList<>(statusUpdates);
+		}
 	}
 	
 	
@@ -171,7 +189,22 @@ public class BaseStation {
 		log.info("stop(): base station {} disconnected", mountpoint);
 	}
 	
+	/**
+	 * @return this station as JSON, taken while no status update can be added.
+	 */
+	JsonElement toJson(Gson gson) {
+		synchronized (statusUpdates) {
+			return gson.toJsonTree(this);
+		}
+	}
+
 	public void addUpdate(BaseStationStatusDTO update) {
-		this.statusUpdates.add(update);
+		synchronized (statusUpdates) {
+			statusUpdates.add(update);
+			// Keep only the most recent updates so memory use stays bounded.
+			while (statusUpdates.size() > MAX_STATUS_UPDATES) {
+				statusUpdates.remove(0);
+			}
+		}
 	}
 }
